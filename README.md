@@ -1,36 +1,39 @@
-# node-js-getting-started
+# Chinese Pictionary
 
-A barebones Node.js app using [Express 4](http://expressjs.com/).
+A browser-based drawing and guessing relay for 2–8 players. Create a room, share its link or eight-character code, and start when everyone has joined. Each player draws a different starting phrase. On later turns, players alternate between guessing the phrase from a drawing and drawing from a guess. The room advances once everyone submits. After every player has contributed to every chain, the room reveals the starting phrases, drawings, and guesses in order.
 
-This application support the [Getting Started with Node on Heroku](https://devcenter.heroku.com/articles/getting-started-with-nodejs) article - check it out.
+The browser remembers your name and your seat in each room using local storage. Reopen the same room link in the same browser to resume. The server saves submitted entries. Unsubmitted drawings and guesses are held on the current page.
 
-## Running Locally
+## Run locally
 
-Make sure you have [Node.js](http://nodejs.org/) and the [Heroku Toolbelt](https://toolbelt.heroku.com/) installed.
+Use Node.js 22 or later.
 
 ```sh
-$ git clone git@github.com:heroku/node-js-getting-started.git # or clone your own fork
-$ cd node-js-getting-started
-$ npm install
-$ npm start
+npm ci
+npm run dev:worker
 ```
 
-Your app should now be running on [localhost:5000](http://localhost:5000/).
+In a second terminal, from the same directory:
 
-## Deploying to Heroku
-
-```
-$ heroku create
-$ git push heroku master
-$ heroku open
+```sh
+npm start
 ```
 
-## Documentation
+Open http://localhost:8788. Use a separate browser profile or private window to join as a second player because tabs in the same profile share a room seat.
 
-For more information about using Node.js on Heroku, see these Dev Center articles:
+## Deploy to Cloudflare Pages
 
-- [Getting Started with Node.js on Heroku](https://devcenter.heroku.com/articles/getting-started-with-nodejs)
-- [Heroku Node.js Support](https://devcenter.heroku.com/articles/nodejs-support)
-- [Node.js on Heroku](https://devcenter.heroku.com/categories/nodejs)
-- [Best Practices for Node.js Development](https://devcenter.heroku.com/articles/node-best-practices)
-- [Using WebSockets on Heroku with Node.js](https://devcenter.heroku.com/articles/node-websockets)
+Cloudflare Pages serves `public/` and runs the room API in `functions/`. The API maps each room code to a SQLite-backed `Game` Durable Object. A separate Worker defines the class and its migration. The browser polls the same-origin API for room updates.
+
+Sign in to Wrangler and deploy the Worker first. For a new Direct Upload project, create the Pages project once. Set the production branch to the branch you plan to deploy.
+
+```sh
+npx wrangler login
+npm run deploy:worker
+npx wrangler pages project create chinese-pictionary --production-branch master
+npm run deploy:pages -- --branch master
+```
+
+For an existing Pages project, match the project name in `wrangler.toml` and deploy to its configured production branch. For a Git-connected project, keep the repository root as the Pages root and use `public` as the build output directory. The Pages config binds `GAMES` to the Worker named `chinese-pictionary-games`.
+
+[Cloudflare Pages Durable Object bindings](https://developers.cloudflare.com/pages/functions/bindings/#durable-objects)

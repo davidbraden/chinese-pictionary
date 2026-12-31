@@ -1,23 +1,46 @@
-<!DOCTYPE html>
-<html ng-app="chinese-pictionary">
-    <head>
-        <title>Chinese Pictionary</title>
-        <script src="//code.jquery.com/jquery-1.11.0.min.js"></script>
-		<script src="//ajax.googleapis.com/ajax/libs/angularjs/1.2.26/angular.min.js"></script>
-        <script src="//netdna.bootstrapcdn.com/bootstrap/3.1.1/js/bootstrap.min.js"></script>
-        <script src="//cdnjs.cloudflare.com/ajax/libs/angular.js/1.2.20/angular-route.min.js"></script>
-		
-        <script src="src/custom/draw.js"></script>
-
-
-        <script src="src/app.js"></script>
-        <script src="src/controllers/login.js"></script>
-        <script src="src/controllers/draw.js"></script>
-		
-        <link rel="stylesheet" href="css/draw.css">
-        <link rel="stylesheet" href="//netdna.bootstrapcdn.com/bootstrap/3.1.1/css/bootstrap.min.css">
-    </head>
-    <body>
-		<main ng-view></main>
-    </body>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f5eb">
+  <title>Chinese Pictionary</title>
+  <link rel="stylesheet" href="/css/draw.css">
+  <script type="module" src="/src/relay.js"></script>
+</head>
+<body>
+  <header class="shell masthead">
+    <a class="brand" href="/">Chinese Pictionary</a>
+  </header>
+  <main class="shell">
+    <section id="home" class="home">
+      <div>
+        <h1>Draw. Guess.<br><em>Pass it on.</em></h1>
+        <p>Turn a phrase into a drawing, a drawing into a guess, and see what survives the relay.</p>
+      </div>
+      <form id="join-form" class="card">
+        <label for="name">Your name</label>
+        <input id="name" name="name" maxlength="30" placeholder="e.g. Sam" required autocomplete="nickname">
+        <label for="code">Room code</label>
+        <input id="code" name="code" maxlength="8" pattern="[A-Fa-f0-9]{8}" placeholder="8 characters" autocapitalize="characters" autocomplete="off" spellcheck="false">
+        <button type="submit" value="join" class="primary">Join room</button>
+        <button type="submit" value="create" formnovalidate>Create a room</button>
+      </form>
+    </section>
+    <section id="room" hidden aria-labelledby="room-title">
+      <header class="room-header">
+        <div>
+          <p class="room-code" id="room-code"></p>
+          <h1 id="room-title"></h1>
+        </div>
+        <button type="button" id="invite">Copy invite link</button>
+      </header>
+      <div class="room-layout">
+        <div id="activity" class="card"></div>
+        <aside id="roster" class="card roster" aria-label="Players"></aside>
+      </div>
+    </section>
+    <p id="notice" role="status"></p>
+  </main>
+</body>
 </html>
