@@ -58,6 +58,7 @@ function enter(next, credential) {
   history.replaceState(null, "", url);
   byId("home").hidden = true;
   byId("room").hidden = false;
+  byId("room-tools").hidden = false;
   update(next);
   if (next.phase !== "reveal") setTimeout(poll, 1500);
 }
@@ -130,11 +131,14 @@ form.onsubmit = async event => {
 byId("invite").onclick = async () => {
   try {
     await navigator.clipboard.writeText(location.href);
-    notice.textContent = "Invite link copied.";
+    byId("invite-feedback").textContent = "Invite link copied.";
   } catch {
     window.prompt("Copy the room link", location.href);
   }
 };
+byId("room-menu").addEventListener("toggle", event => {
+  if (event.newState === "closed") byId("invite-feedback").textContent = "";
+});
 
 function element(tag, value, className) {
   const node = document.createElement(tag);
@@ -149,12 +153,68 @@ function button(label, className, type = "button") {
   return node;
 }
 
+const toolIcons = {
+  pen: "M4 20l4.5-1L20 7.5 16.5 4 5 15.5 4 20zM14.5 6l3.5 3.5",
+  brush: "M12 15l7-8a2 2 0 0 0-3-3l-8 7m4 4a3 3 0 1 0-6-1c0 2-1 3-3 4 5 2 9 0 9-3z",
+  eraser: "M8 20l-5-5a2 2 0 0 1 0-3L13 2l8 8a2 2 0 0 1 0 3l-7 7H8zm-2-11 9 9m-1 2h8",
+  undo: "M4 10h10a5 5 0 0 1 0 10h-3M9 5l-5 5 5 5",
+  clear: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5",
+};
+
+function iconButton(name, label) {
+  const control = button("", "tool-button");
+  control.setAttribute("aria-label", label);
+  control.title = label;
+  const namespace = "http://www.w3.org/2000/svg";
+  const icon = document.createElementNS(namespace, "svg");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(namespace, "path");
+  path.setAttribute("d", toolIcons[name]);
+  icon.append(path);
+  control.append(icon);
+  return control;
+}
+
+function drawingToolbar() {
+  const toolbar = element("div", "", "toolbar");
+  const tools = {
+    pen: iconButton("pen", "Pen (fine)"),
+    brush: iconButton("brush", "Brush (thick)"),
+    eraser: iconButton("eraser", "Eraser"),
+    undo: iconButton("undo", "Undo stroke"),
+    clear: iconButton("clear", "Clear drawing"),
+  };
+  const buttons = element("div", "", "tool-group");
+  buttons.setAttribute("role", "group");
+  buttons.setAttribute("aria-label", "Drawing tools");
+  buttons.append(...Object.values(tools));
+
+  const colors = element("div", "", "tool-group");
+  colors.setAttribute("role", "group");
+  colors.setAttribute("aria-label", "Stroke colour");
+  tools.palette = [
+    ["Charcoal", "#26372e"], ["Red", "#c23732"], ["Orange", "#c55a25"],
+    ["Yellow", "#deab17"], ["Green", "#28704b"], ["Blue", "#315ec2"],
+    ["Purple", "#834497"],
+  ].map(([label, color]) => {
+    const swatch = button("", "swatch");
+    swatch.setAttribute("aria-label", label);
+    swatch.title = label;
+    swatch.style.setProperty("--swatch", color);
+    colors.append(swatch);
+    return { button: swatch, color };
+  });
+  toolbar.append(buttons, colors);
+  return { toolbar, tools };
+}
+
 function update(next) {
   state = next;
   byId("room-code").textContent = `Room ${state.code}`;
   byId("room-title").textContent = {
     lobby: "The lobby",
-    writing: "Opening sentences",
+    writing: "Write",
     playing: `Turn ${state.round + 1} of ${state.players.length}`,
     reveal: "The reveal",
   }[state.phase];
@@ -174,6 +234,7 @@ function update(next) {
   const key = JSON.stringify([state.phase, state.round, state.task, state.phase === "lobby" && state.players.length]);
   if (key === renderedActivity) return;
   renderedActivity = key;
+  activity.classList.toggle("drawing-turn", state.task === "draw" || state.task === "guess");
   activity.replaceChildren();
 
   if (state.phase === "lobby") renderLobby();
@@ -186,7 +247,7 @@ function update(next) {
 function renderLobby() {
   activity.append(
     element("h2", "Invite your friends"),
-    element("p", "Share the invite link or room code. A relay needs 2–8 players."),
+    element("p", "Share the link or room code from the room menu. Invite 2–8 players including yourself."),
   );
   if (state.seat === 0) {
     const start = button("Start game", "primary");
@@ -209,10 +270,9 @@ function renderTurn() {
 
   if (task === "draw") {
     activity.append(element("h2", "Draw this sentence"), element("p", previous.text, "prompt"));
-    const tools = { pencil: button("Pen"), eraser: button("Eraser"), undo: button("Undo"), clear: button("Clear") };
-    const toolbar = element("div", "", "toolbar");
-    toolbar.append(...Object.values(tools));
+    const { toolbar, tools } = drawingToolbar();
     const limit = element("p", "");
+    limit.className = "drawing-limit";
     limit.setAttribute("role", "status");
     const pad = drawingPad(tools, () => {
       submit.disabled = busy || !pad.canSubmit();

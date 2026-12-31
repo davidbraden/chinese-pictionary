@@ -1,3 +1,6 @@
+const widths = { pen: 4, brush: 12, eraser: 22 };
+const defaultColor = "#26372e";
+
 export function drawingCanvas(strokes = []) {
   const canvas = document.createElement("canvas");
   canvas.width = 800;
@@ -6,11 +9,11 @@ export function drawingCanvas(strokes = []) {
   const context = canvas.getContext("2d");
 
   function paint(stroke, from) {
-    const { erase, points } = stroke;
+    const { erase, points, color = defaultColor, width = widths.pen } = stroke;
     const [x, y] = points[from];
     const next = points[from + 1];
-    context.strokeStyle = context.fillStyle = erase ? "#fff" : "#26372e";
-    context.lineWidth = erase ? 22 : 4;
+    context.strokeStyle = context.fillStyle = erase ? "#fff" : color;
+    context.lineWidth = erase ? widths.eraser : width;
     context.lineCap = "round";
     context.beginPath();
     if (next) {
@@ -35,12 +38,14 @@ export function drawingCanvas(strokes = []) {
   return { canvas, paint, redraw };
 }
 
-export function drawingPad({ pencil, eraser, undo, clear }, onChange) {
+export function drawingPad({ pen, brush, eraser, undo, clear, palette }, onChange) {
   const strokes = [];
   const { canvas, paint, redraw } = drawingCanvas(strokes);
   canvas.className = "drawing";
   canvas.setAttribute("aria-label", "Draw your prompt here");
-  let erase = false;
+  let tool = "pen";
+  let inkTool = "pen";
+  let color = defaultColor;
   let pointer = null;
   let active = null;
   let count = 0;
@@ -53,15 +58,29 @@ export function drawingPad({ pencil, eraser, undo, clear }, onChange) {
     ];
   }
 
-  function setTool(value) {
-    erase = value;
-    pencil.setAttribute("aria-pressed", String(!value));
-    eraser.setAttribute("aria-pressed", String(value));
+  const toolButtons = { pen, brush, eraser };
+  function setTool(next) {
+    tool = next;
+    if (tool !== "eraser") inkTool = tool;
+    for (const [name, button] of Object.entries(toolButtons)) {
+      button.setAttribute("aria-pressed", String(name === tool));
+    }
   }
 
-  pencil.onclick = () => setTool(false);
-  eraser.onclick = () => setTool(true);
-  setTool(false);
+  for (const [name, button] of Object.entries(toolButtons)) button.onclick = () => setTool(name);
+  setTool(tool);
+
+  function setColor(next) {
+    color = next;
+    for (const swatch of palette) swatch.button.setAttribute("aria-pressed", String(swatch.color === color));
+  }
+  for (const swatch of palette) {
+    swatch.button.onclick = () => {
+      setColor(swatch.color);
+      setTool(inkTool);
+    };
+  }
+  setColor(color);
 
   undo.onclick = () => {
     if (active || !strokes.length) return;
@@ -80,7 +99,11 @@ export function drawingPad({ pencil, eraser, undo, clear }, onChange) {
     if (event.button !== 0 || active || strokes.length >= 250 || count >= 6000) return;
     canvas.setPointerCapture(event.pointerId);
     pointer = event.pointerId;
-    active = { erase, points: [point(event)] };
+    active = { erase: tool === "eraser", points: [point(event)] };
+    if (!active.erase) {
+      active.color = color;
+      active.width = widths[tool];
+    }
     strokes.push(active);
     count++;
     paint(active, 0);

@@ -147,6 +147,9 @@ function validateEntry(task, body) {
   let pointCount = 0;
   const valid = strokes.every(stroke => {
     if (!stroke || typeof stroke.erase !== "boolean" || !Array.isArray(stroke.points)) return false;
+    const { color, width } = stroke;
+    if (color !== undefined && (typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color))) return false;
+    if (width !== undefined && width !== 4 && width !== 12) return false;
     pointCount += stroke.points.length;
     return stroke.points.length > 0 && pointCount <= 6000 && stroke.points.every(point =>
       Array.isArray(point) && point.length === 2 &&
@@ -155,7 +158,7 @@ function validateEntry(task, body) {
     );
   });
   if (!valid) throw new GameError(400, "The drawing has invalid strokes or too many points.");
-  return { type: "drawing", strokes: strokes.map(({ erase, points }) => ({ erase, points })) };
+  return { type: "drawing", strokes: strokes.map(({ erase, points, color, width }) => ({ erase, points, color, width })) };
 }
 
 async function view(txn, code, room, seat) {
