@@ -47,7 +47,9 @@ button.primary:hover { background: #193f2e; }
   box-shadow: 0 .5rem 1.5rem #26372e26;
 }
 .room-code { font: 700 .9rem ui-monospace, monospace; color: var(--muted); }
-#invite { width: 100%; margin-block: .75rem; }
+.invite-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem; margin-block: .75rem; }
+.invite-actions button { padding-inline: .35rem; font-size: .85rem; }
+#invite-qr { margin-bottom: .75rem; }
 #invite-feedback:empty { display: none; }
 #invite-feedback { margin-bottom: .75rem; color: var(--muted); }
 .roster h2 { font: 700 1rem system-ui, sans-serif; margin-bottom: .35rem; }

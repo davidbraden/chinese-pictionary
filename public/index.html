@@ -18,8 +18,14 @@
       </button>
       <div id="room-menu" class="card" popover>
         <p class="room-code" id="room-code"></p>
-        <button type="button" id="invite">Copy invite link</button>
+        <div class="invite-actions">
+          <button type="button" id="invite">Copy invite link</button>
+          <button type="button" id="show-qr" aria-expanded="false" aria-controls="invite-qr">Show QR code</button>
+        </div>
         <p id="invite-feedback" role="status"></p>
+        <div id="invite-qr" hidden>
+          <canvas width="256" height="256" role="img" aria-label="QR code for this room's invite link"></canvas>
+        </div>
         <section id="roster" class="roster" aria-label="Players"></section>
       </div>
     </div>

@@ -50,12 +50,16 @@ async function request(code, action, credential, body) {
   return result;
 }
 
+function roomUrl(code) {
+  const url = new URL("/", location.origin);
+  url.searchParams.set("game", code);
+  return url.href;
+}
+
 function enter(next, credential) {
   token = credential;
   remember(roomKey(next.code), token);
-  const url = new URL("/", location.origin);
-  url.searchParams.set("game", next.code);
-  history.replaceState(null, "", url);
+  history.replaceState(null, "", roomUrl(next.code));
   byId("home").hidden = true;
   byId("room").hidden = false;
   byId("room-tools").hidden = false;
@@ -129,11 +133,43 @@ form.onsubmit = async event => {
 };
 
 byId("invite").onclick = async () => {
+  const url = roomUrl(state.code);
   try {
-    await navigator.clipboard.writeText(location.href);
+    await navigator.clipboard.writeText(url);
     byId("invite-feedback").textContent = "Invite link copied.";
   } catch {
-    window.prompt("Copy the room link", location.href);
+    window.prompt("Copy the room link", url);
+  }
+};
+const qrButton = byId("show-qr");
+const qrPanel = byId("invite-qr");
+const qrCanvas = qrPanel.querySelector("canvas");
+let qrUrl;
+qrButton.onclick = async () => {
+  if (!qrPanel.hidden) {
+    qrPanel.hidden = true;
+    qrButton.textContent = "Show QR code";
+    qrButton.setAttribute("aria-expanded", "false");
+    return;
+  }
+
+  const url = roomUrl(state.code);
+  qrButton.disabled = true;
+  const feedback = byId("invite-feedback");
+  feedback.textContent = "";
+  try {
+    if (url !== qrUrl) {
+      const { default: QrCreator } = await import("../vendor/qr-creator/qr-creator.js");
+      QrCreator.render({ text: url, size: qrCanvas.width, radius: 0, quiet: 4, fill: "#000", background: "#fff" }, qrCanvas);
+      qrUrl = url;
+    }
+    qrPanel.hidden = false;
+    qrButton.textContent = "Hide QR code";
+    qrButton.setAttribute("aria-expanded", "true");
+  } catch {
+    feedback.textContent = "Could not show the QR code. You can still copy the invite link.";
+  } finally {
+    qrButton.disabled = false;
   }
 };
 byId("room-menu").addEventListener("toggle", event => {
