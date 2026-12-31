@@ -1,13 +1,3 @@
-const PROMPTS = [
-  "A penguin learning to surf", "A cat stuck in a paper bag",
-  "A frog playing the drums", "A pizza riding a skateboard",
-  "A ghost making pancakes", "A dinosaur at the dentist",
-  "A robot planting flowers", "A bear flying a kite",
-  "An octopus knitting a scarf", "A mouse on a roller coaster",
-  "A giraffe wearing roller skates", "A fox fishing from a boat",
-  "A duck carrying an umbrella", "A sheep taking a selfie",
-  "A crab building a sandcastle", "A dragon blowing bubbles",
-];
 const TOKEN = /^[a-f0-9-]{36}$/i;
 const MAX_PLAYERS = 8;
 const MAX_BODY = 150_000;
@@ -96,18 +86,17 @@ async function start(txn, room, seat) {
   if (room.phase !== "lobby") return;
   if (room.players.length < 2) throw new GameError(409, "Invite at least one more player.");
 
-  const prompts = [...PROMPTS];
-  const seeds = room.players.map(() => {
-    const index = Math.floor(Math.random() * prompts.length);
-    return prompts.splice(index, 1)[0];
-  });
-  room.phase = "playing";
+  room.phase = "writing";
+  room.round = -1;
+  room.playerSentences = true;
   room.submitted = [];
-  await txn.put({ room, seeds });
+  await txn.put("room", room);
 }
 
-function chainFor(seat, round, count) {
-  return (seat - round + count) % count;
+function chainFor(seat, room) {
+  const count = room.players.length;
+  const passes = room.round + Number(room.playerSentences ?? false);
+  return (seat - passes + count) % count;
 }
 
 function entryKey(chain, round) {
@@ -115,33 +104,39 @@ function entryKey(chain, round) {
 }
 
 function taskFor(round) {
+  if (round === -1) return "write";
   return round % 2 === 0 ? "draw" : "guess";
 }
 
 async function submit(txn, room, seat, body) {
   if (room.phase === "lobby") throw new GameError(409, "The game has not started yet.");
-  if (Number.isInteger(body.round) && body.round >= 0 &&
+  const firstRound = room.playerSentences ? -1 : 0;
+  if (Number.isInteger(body.round) && body.round >= firstRound &&
       (body.round < room.round || (body.round === room.round && room.submitted.includes(seat)))) return;
-  if (room.phase !== "playing" || body.round !== room.round) {
+  if (room.phase === "reveal" || body.round !== room.round) {
     throw new GameError(409, "This turn is no longer available.");
   }
 
   const entry = validateEntry(taskFor(room.round), body);
-  const chain = chainFor(seat, room.round, room.players.length);
+  const chain = chainFor(seat, room);
   await txn.put(entryKey(chain, room.round), entry);
   room.submitted.push(seat);
   if (room.submitted.length === room.players.length) {
     room.round++;
     room.submitted = [];
-    if (room.round === room.players.length) room.phase = "reveal";
+    if (room.round === 0) room.phase = "playing";
+    else if (room.round === room.players.length) room.phase = "reveal";
   }
   await txn.put("room", room);
 }
 
 function validateEntry(task, body) {
-  if (task === "guess") {
+  if (task !== "draw") {
     const text = typeof body.text === "string" ? body.text.trim() : "";
-    if (!text || text.length > 160) throw new GameError(400, "Enter a guess of 1–160 characters.");
+    if (!text || text.length > 160) {
+      const label = task === "write" ? "sentence" : "guess";
+      throw new GameError(400, `Enter a ${label} of 1–160 characters.`);
+    }
     return { type: "text", text };
   }
 
@@ -171,21 +166,27 @@ async function view(txn, code, room, seat) {
       name, submitted: room.submitted?.includes(index) ?? false,
     })),
   };
+  if (phase === "writing" && !room.submitted.includes(seat)) {
+    result.task = "write";
+  }
   if (phase === "playing" && !room.submitted.includes(seat)) {
-    const chain = chainFor(seat, round, players.length);
+    const chain = chainFor(seat, room);
     result.task = taskFor(round);
-    result.previous = round === 0
+    result.previous = round === 0 && !room.playerSentences
       ? { type: "text", text: (await txn.get("seeds"))[chain] }
       : await txn.get(entryKey(chain, round - 1));
   }
   if (phase === "reveal") {
-    const [seeds, entries] = await Promise.all([txn.get("seeds"), txn.list({ prefix: "entry:" })]);
+    const entries = await txn.list({ prefix: "entry:" });
+    // Rooms that started before the writing phase still use their original prompts.
+    const seeds = room.playerSentences ? null : await txn.get("seeds");
+    const firstPass = room.playerSentences ? 1 : 0;
     result.chains = players.map(({ name }, chain) => ({
       name,
-      prompt: seeds[chain],
+      prompt: room.playerSentences ? entries.get(entryKey(chain, -1)).text : seeds[chain],
       entries: players.map((_, turn) => ({
         ...entries.get(entryKey(chain, turn)),
-        name: players[(chain + turn) % players.length].name,
+        name: players[(chain + turn + firstPass) % players.length].name,
       })),
     }));
   }

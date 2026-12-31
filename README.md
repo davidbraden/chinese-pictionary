@@ -1,8 +1,8 @@
 # Chinese Pictionary
 
-A browser-based drawing and guessing relay for 2–8 players. Create a room, share its link or eight-character code, and start when everyone has joined. Each player draws a different starting phrase. On later turns, players alternate between guessing the phrase from a drawing and drawing from a guess. The room advances once everyone submits. After every player has contributed to every chain, the room reveals the starting phrases, drawings, and guesses in order.
+A browser-based drawing and guessing relay for 2–8 players. Create a room, share its link or eight-character code, and start when everyone has joined. Everyone writes an opening sentence and passes it to the next player to draw. On later turns, players alternate between guessing from a drawing and drawing from a guess. The room advances once everyone submits. At the end, the room reveals each opening sentence and the drawings and guesses it became.
 
-The browser remembers your name and your seat in each room using local storage. Reopen the same room link in the same browser to resume. The server saves submitted entries. Unsubmitted drawings and guesses are held on the current page.
+The browser remembers your name and your seat in each room using local storage. Reopen the same room link in the same browser to resume. The server saves submitted entries. Unsubmitted sentences, drawings, and guesses are held on the current page.
 
 ## Run locally
 

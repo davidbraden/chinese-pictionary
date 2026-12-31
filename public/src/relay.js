@@ -154,6 +154,7 @@ function update(next) {
   byId("room-code").textContent = `Room ${state.code}`;
   byId("room-title").textContent = {
     lobby: "The lobby",
+    writing: "Opening sentences",
     playing: `Turn ${state.round + 1} of ${state.players.length}`,
     reveal: "The reveal",
   }[state.phase];
@@ -164,7 +165,7 @@ function update(next) {
     const list = element("ul", "");
     state.players.forEach(({ name, submitted }, index) => {
       const suffix = index === state.seat ? " (you)" : "";
-      const status = state.phase === "playing" && submitted ? " · Ready" : "";
+      const status = submitted ? " · Ready" : "";
       list.append(element("li", name + suffix + status));
     });
     byId("roster").replaceChildren(element("h2", "Players"), list);
@@ -188,22 +189,26 @@ function renderLobby() {
     element("p", "Share the invite link or room code. A relay needs 2–8 players."),
   );
   if (state.seat === 0) {
-    const start = button("Start relay", "primary");
+    const start = button("Start game", "primary");
     start.disabled = state.players.length < 2;
     start.onclick = () => act("start", undefined, start);
     activity.append(start);
-  } else activity.append(element("p", "The host will start the relay."));
+  } else activity.append(element("p", "The host will start the game."));
 }
 
 function renderTurn() {
   const { previous, round, task } = state;
   const form = element("form", "");
-  const submit = button(task === "draw" ? "Pass drawing" : "Pass guess", "primary", "submit");
+  const submit = button({
+    write: "Pass sentence",
+    draw: "Pass drawing",
+    guess: "Pass guess",
+  }[task], "primary", "submit");
   let entry;
   submit.disabled = true;
 
   if (task === "draw") {
-    activity.append(element("h2", "Draw this phrase"), element("p", previous.text, "prompt"));
+    activity.append(element("h2", "Draw this sentence"), element("p", previous.text, "prompt"));
     const tools = { pencil: button("Pen"), eraser: button("Eraser"), undo: button("Undo"), clear: button("Clear") };
     const toolbar = element("div", "", "toolbar");
     toolbar.append(...Object.values(tools));
@@ -216,11 +221,19 @@ function renderTurn() {
     form.append(toolbar, pad.canvas, limit);
     entry = () => ({ strokes: pad.strokes });
   } else {
-    activity.append(element("h2", "Guess the drawing"), drawingCanvas(previous.strokes).canvas);
-    const label = element("label", "Your guess");
-    label.htmlFor = "guess";
+    const writing = task === "write";
+    if (writing) {
+      activity.append(
+        element("h2", "Write a sentence"),
+        element("p", "Someone else will draw it once everyone has submitted."),
+      );
+    } else {
+      activity.append(element("h2", "Guess the drawing"), drawingCanvas(previous.strokes).canvas);
+    }
+    const label = element("label", writing ? "Your sentence" : "Your guess");
+    label.htmlFor = "entry-text";
     const input = element("input", "");
-    input.id = "guess";
+    input.id = "entry-text";
     input.maxLength = 160;
     input.required = true;
     input.oninput = () => { submit.disabled = busy || !input.value.trim(); };
@@ -236,7 +249,7 @@ function renderTurn() {
 }
 
 function renderReveal() {
-  activity.append(element("h2", "How the phrases changed"));
+  activity.append(element("h2", "How the sentences changed"));
   for (const chain of state.chains) {
     const section = element("section", "", "chain");
     section.append(element("h3", `${chain.name}’s chain`), element("p", chain.prompt, "prompt"));
